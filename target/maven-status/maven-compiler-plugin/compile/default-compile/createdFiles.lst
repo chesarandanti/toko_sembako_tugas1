@@ -1,4 +1,8 @@
+com\mycompany\sembako\IzinUsaha.class
 com\mycompany\sembako\BarangKadaluarsa.class
+com\mycompany\sembako\NonKadaluarsa.class
 com\mycompany\sembako\Sembako.class
+com\mycompany\sembako\StokTidakValidException.class
 com\mycompany\sembako\Barang.class
+com\mycompany\sembako\Pembeli.class
 com\mycompany\sembako\Toko.class
