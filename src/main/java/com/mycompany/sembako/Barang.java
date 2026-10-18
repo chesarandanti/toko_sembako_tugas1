@@ -35,7 +35,18 @@ public abstract class Barang {
     public void setharga(int harga){
         this.harga = harga;
     }
-
+ 
+    // throw & throws: melempar exception jika jumlah tidak valid
+    public void kurangiStok(int jumlah) throws StokTidakValidException {
+        if (jumlah <= 0 || jumlah > stok) {
+            throw new StokTidakValidException(
+                "Jumlah " + jumlah + " tidak valid untuk " + namaBarang
+                + ". Stok tersedia: " + stok + ".");
+        }
+        stok -= jumlah;
+    }
+ 
     // Abstract method yang wajib diimplementasikan oleh setiap subclass
     public abstract void tampilkanInfo();
 }
+ 
