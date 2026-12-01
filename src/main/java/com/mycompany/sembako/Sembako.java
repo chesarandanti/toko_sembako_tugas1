@@ -3,9 +3,11 @@ package com.mycompany.sembako;
 import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
@@ -18,11 +20,18 @@ public class Sembako extends Application {
 
     private Toko tokoSaya;
     private Pembeli pembeliAktif;
+
+    // Komponen informasi dinamis (diperbarui via perbaruiInformasi())
+    private Label namaTokoInfo, alamatInfo, pemilikInfo, jumlahJenisBarangInfo, pembeliInfo;
+
+    // Komponen form input & kontrol
+    private ComboBox<String> jenisCombo;
+    private TextField namaField, stokField, hargaField, expField, pembeliField;
     private TextArea outputArea;
 
     @Override
     public void start(Stage primaryStage) {
-        // 1. Inisialisasi objek domain PBO (Toko, IzinUsaha, Barang awal, Pembeli)
+        // 1. Inisialisasi objek domain PBO
         tokoSaya = new Toko("Toko Adipura", "Karang Asem", "Chesuy", "IUMK-2026-001");
         tokoSaya.tambahBarang(new NonKadaluarsa("Beras", 50, 17000));
         tokoSaya.tambahBarang(new BarangKadaluarsa("Tepung Terigu", 50, 14000, "25-12-2026"));
@@ -31,36 +40,81 @@ public class Sembako extends Application {
         // 2. Header aplikasi (Top)
         Label titleLabel = new Label("MANAJEMEN TOKO SEMBAKO CHESAK");
         titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
-        Label infoTokoLabel = new Label(
-                "Toko: " + tokoSaya.namaToko
-                + " | Alamat: " + tokoSaya.alamat
-                + " | Pemilik: " + tokoSaya.pemilik
-        );
-        VBox headerBox = new VBox(4, titleLabel, infoTokoLabel);
-        headerBox.setPadding(new Insets(12));
+        VBox headerBox = new VBox(4, titleLabel);
+        headerBox.setPadding(new Insets(12, 20, 4, 20));
 
-        // 3. Form tambah barang & transaksi menggunakan GridPane
-        GridPane formGrid = new GridPane();
-        formGrid.setHgap(10);
-        formGrid.setVgap(8);
+        // 3. Grid Informasi Toko & Status Dinamis
+        GridPane infoGrid = new GridPane();
+        infoGrid.setHgap(12);
+        infoGrid.setVgap(8);
 
-        ComboBox<String> jenisCombo = new ComboBox<>();
+        namaTokoInfo = new Label();
+        alamatInfo = new Label();
+        pemilikInfo = new Label();
+        jumlahJenisBarangInfo = new Label();
+        pembeliInfo = new Label();
+
+        infoGrid.addRow(0, new Label("Nama Toko:"), namaTokoInfo);
+        infoGrid.addRow(1, new Label("Alamat:"), alamatInfo);
+        infoGrid.addRow(2, new Label("Pemilik:"), pemilikInfo);
+        infoGrid.addRow(3, new Label("Jenis Barang:"), jumlahJenisBarangInfo);
+        infoGrid.addRow(4, new Label("Pembeli Aktif:"), pembeliInfo);
+        perbaruiInformasi();
+
+        // 4. Form Input Tambah Barang & Pembeli
+        jenisCombo = new ComboBox<>();
         jenisCombo.getItems().addAll("NonKadaluarsa", "BarangKadaluarsa");
         jenisCombo.setValue("NonKadaluarsa");
+        jenisCombo.setMaxWidth(Double.MAX_VALUE);
 
-        TextField namaField = new TextField();
+        namaField = new TextField();
         namaField.setPromptText("Nama barang (cth: Gula Pasir)");
 
-        TextField stokField = new TextField();
-        stokField.setPromptText("Stok / Jumlah (cth: 10)");
+        stokField = new TextField();
+        stokField.setPromptText("Stok / Jumlah beli (angka bulat >= 1)");
 
-        TextField hargaField = new TextField();
-        hargaField.setPromptText("Harga (cth: 16000)");
+        hargaField = new TextField();
+        hargaField.setPromptText("Harga satuan (angka bulat >= 0, cth: 16000)");
 
-        TextField expField = new TextField();
+        expField = new TextField();
         expField.setPromptText("Exp Date (cth: 25-12-2026)");
         expField.setDisable(true);
 
+        pembeliField = new TextField(pembeliAktif.getnamaPembeli());
+        pembeliField.setPromptText("Nama pembeli");
+
+        GridPane formGrid = new GridPane();
+        formGrid.setHgap(12);
+        formGrid.setVgap(8);
+        formGrid.addRow(0, new Label("Jenis Barang:"), jenisCombo);
+        formGrid.addRow(1, new Label("Nama Barang:"), namaField);
+        formGrid.addRow(2, new Label("Stok / Jumlah:"), stokField);
+        formGrid.addRow(3, new Label("Harga (Rp):"), hargaField);
+        formGrid.addRow(4, new Label("Tgl Kadaluarsa:"), expField);
+        formGrid.addRow(5, new Label("Nama Pembeli:"), pembeliField);
+
+        Button btnTambah = new Button("Tambah Barang");
+        Button btnReset = new Button("Reset Form");
+        Label statusLabel = new Label("Lengkapi form, lalu tekan Tambah Barang atau Reset Form.");
+        statusLabel.setWrapText(true);
+
+        HBox formButtons = new HBox(10, btnTambah, btnReset);
+
+        // 5. Tombol Aksi Toko & Area Output
+        Button btnDaftar = new Button("Tampilkan Daftar");
+        Button btnLayani = new Button("Layani Pembeli");
+        Button btnJual = new Button("Jual Barang");
+        Button btnBersihkan = new Button("Bersihkan Output");
+
+        HBox actionRow = new HBox(10, btnDaftar, btnLayani, btnJual);
+
+        outputArea = new TextArea();
+        outputArea.setEditable(false);
+        outputArea.setPrefRowCount(8);
+
+        tampilkanRingkasanAwal();
+
+        // 6. Event Handling
         jenisCombo.setOnAction(e -> {
             boolean isExp = "BarangKadaluarsa".equals(jenisCombo.getValue());
             expField.setDisable(!isExp);
@@ -69,140 +123,204 @@ public class Sembako extends Application {
             }
         });
 
-        TextField pembeliField = new TextField(pembeliAktif.getnamaPembeli());
-        pembeliField.setPromptText("Nama pembeli");
+        btnTambah.setOnAction(e -> tambahBarangDariForm(statusLabel));
+        btnReset.setOnAction(e -> resetForm(statusLabel));
+        btnBersihkan.setOnAction(e -> outputArea.clear());
+        btnDaftar.setOnAction(e -> tampilkanDaftarBarangGui());
+        btnLayani.setOnAction(e -> layaniPembeliDariForm(statusLabel));
+        btnJual.setOnAction(e -> jualBarangDariForm(statusLabel));
 
-        formGrid.add(new Label("Jenis Barang:"), 0, 0);
-        formGrid.add(jenisCombo, 1, 0);
-        formGrid.add(new Label("Nama Barang:"), 0, 1);
-        formGrid.add(namaField, 1, 1);
-        formGrid.add(new Label("Stok / Jumlah:"), 0, 2);
-        formGrid.add(stokField, 1, 2);
-        formGrid.add(new Label("Harga (Rp):"), 0, 3);
-        formGrid.add(hargaField, 1, 3);
-        formGrid.add(new Label("Tgl Kadaluarsa:"), 0, 4);
-        formGrid.add(expField, 1, 4);
-        formGrid.add(new Label("Nama Pembeli:"), 0, 5);
-        formGrid.add(pembeliField, 1, 5);
+        // Tekan Enter pada kolom input juga memicu aksi terkait
+        hargaField.setOnAction(e -> tambahBarangDariForm(statusLabel));
+        expField.setOnAction(e -> tambahBarangDariForm(statusLabel));
+        stokField.setOnAction(e -> jualBarangDariForm(statusLabel));
+        pembeliField.setOnAction(e -> layaniPembeliDariForm(statusLabel));
 
-        // 4. Controls Button & TextArea
-        Button btnTambah = new Button("Tambah Barang");
-        Button btnDaftar = new Button("Tampilkan Daftar");
-        Button btnLayani = new Button("Layani Pembeli");
-        Button btnJual = new Button("Jual Barang");
+        // 7. Layout Utama + ScrollPane
+        VBox content = new VBox(
+                11,
+                new Label("INFORMASI TOKO"),
+                infoGrid,
+                new Label("FORM INPUT BARANG & TRANSAKSI"),
+                formGrid,
+                formButtons,
+                statusLabel,
+                new Label("AKSI TOKO"),
+                actionRow,
+                new Label("OUTPUT PROGRAM"),
+                outputArea,
+                btnBersihkan
+        );
+        content.setPadding(new Insets(20));
 
-        HBox actionRow1 = new HBox(10, btnTambah, btnDaftar, btnLayani, btnJual);
+        BorderPane root = new BorderPane();
+        root.setTop(headerBox);
+        root.setCenter(new ScrollPane(content));
 
-        outputArea = new TextArea();
-        outputArea.setEditable(false);
-        outputArea.setPrefHeight(220);
+        Scene scene = new Scene(root, 850, 740);
+        primaryStage.setTitle("Manajemen Toko Sembako Chesak - Modul 14");
+        primaryStage.setScene(scene);
+        primaryStage.show();
+    }
 
-        // Tampilkan informasi awal saat aplikasi dibuka
-        tampilkanRingkasanAwal();
+    private void perbaruiInformasi() {
+        namaTokoInfo.setText(tokoSaya.namaToko);
+        alamatInfo.setText(tokoSaya.alamat);
+        pemilikInfo.setText(tokoSaya.pemilik);
+        jumlahJenisBarangInfo.setText(tokoSaya.getDaftarBarang().size() + " jenis");
+        pembeliInfo.setText(pembeliAktif.getnamaPembeli());
+    }
 
-        // 5. Event Handling untuk tiap Button
-        btnTambah.setOnAction(e -> {
-            try {
-                String nama = namaField.getText().trim();
-                int stok = Integer.parseInt(stokField.getText().trim());
-                int harga = Integer.parseInt(hargaField.getText().trim());
+    private void tambahBarangDariForm(Label statusLabel) {
+        String jenis = jenisCombo.getValue();
+        String nama = namaField.getText().trim();
+        String stokText = stokField.getText().trim();
+        String hargaText = hargaField.getText().trim();
+        String exp = expField.getText().trim();
 
-                if (nama.isEmpty()) {
-                    appendOutput("Gagal menambah barang: Nama barang tidak boleh kosong.");
-                    return;
-                }
+        if (jenis == null || nama.isEmpty() || stokText.isEmpty() || hargaText.isEmpty()) {
+            tampilkanPeringatan("Validasi Form", "Jenis barang, nama barang, stok, dan harga wajib diisi.");
+            statusLabel.setText("Gagal: masih ada kolom wajib yang kosong.");
+            return;
+        }
 
-                Barang barangBaru;
-                if ("BarangKadaluarsa".equals(jenisCombo.getValue())) {
-                    String exp = expField.getText().trim();
-                    if (exp.isEmpty()) {
-                        appendOutput("Gagal menambah barang: Tanggal kadaluarsa wajib diisi.");
-                        return;
-                    }
-                    barangBaru = new BarangKadaluarsa(nama, stok, harga, exp);
-                } else {
-                    barangBaru = new NonKadaluarsa(nama, stok, harga);
-                }
+        if ("BarangKadaluarsa".equals(jenis) && exp.isEmpty()) {
+            tampilkanPeringatan("Validasi Form", "Tanggal kadaluarsa wajib diisi untuk BarangKadaluarsa.");
+            statusLabel.setText("Gagal: tanggal kadaluarsa belum diisi.");
+            return;
+        }
 
-                tokoSaya.tambahBarang(barangBaru);
-                appendOutput("Berhasil menambahkan: " + barangBaru.getnamaBarang()
-                        + " (Stok: " + barangBaru.getstok() + ", Harga: Rp" + barangBaru.getharga() + ")");
-                namaField.clear();
-                stokField.clear();
-                hargaField.clear();
-                expField.clear();
-            } catch (NumberFormatException ex) {
-                appendOutput("Input tidak valid: Pastikan stok dan harga berupa angka bulat.");
+        int stok;
+        int harga;
+        try {
+            stok = Integer.parseInt(stokText);
+            harga = Integer.parseInt(hargaText);
+        } catch (NumberFormatException ex) {
+            tampilkanPeringatan("Format Angka Tidak Valid", "Stok dan harga harus berupa bilangan bulat.");
+            statusLabel.setText("Gagal: format stok atau harga bukan angka bulat.");
+            return;
+        }
+
+        if (stok < 0 || harga < 0) {
+            tampilkanPeringatan("Nilai Tidak Valid", "Stok dan harga tidak boleh bernilai negatif.");
+            statusLabel.setText("Gagal: stok atau harga bernilai negatif.");
+            return;
+        }
+
+        Barang barangBaru = "BarangKadaluarsa".equals(jenis)
+                ? new BarangKadaluarsa(nama, stok, harga, exp)
+                : new NonKadaluarsa(nama, stok, harga);
+
+        tokoSaya.tambahBarang(barangBaru);
+        perbaruiInformasi();
+        statusLabel.setText("Barang '" + nama + "' berhasil ditambahkan.");
+        appendOutput("Berhasil menambahkan: " + barangBaru.getnamaBarang()
+                + " (Stok: " + barangBaru.getstok()
+                + ", Harga: Rp" + barangBaru.getharga() + ")");
+
+        namaField.clear();
+        stokField.clear();
+        hargaField.clear();
+        expField.clear();
+
+        Alert sukses = new Alert(Alert.AlertType.INFORMATION);
+        sukses.setTitle("Berhasil");
+        sukses.setHeaderText(null);
+        sukses.setContentText("Data barang berhasil disimpan ke toko.");
+        sukses.showAndWait();
+    }
+
+    private void resetForm(Label statusLabel) {
+        jenisCombo.setValue("NonKadaluarsa");
+        namaField.clear();
+        stokField.clear();
+        hargaField.clear();
+        expField.clear();
+        expField.setDisable(true);
+        pembeliField.setText(pembeliAktif.getnamaPembeli());
+        statusLabel.setText("Form telah direset ke kondisi awal.");
+    }
+
+    private void layaniPembeliDariForm(Label statusLabel) {
+        String namaPembeli = pembeliField.getText().trim();
+        if (namaPembeli.isEmpty()) {
+            tampilkanPeringatan("Validasi Pembeli", "Nama pembeli tidak boleh kosong.");
+            statusLabel.setText("Gagal: nama pembeli kosong.");
+            return;
+        }
+
+        pembeliAktif = new Pembeli(namaPembeli);
+        perbaruiInformasi();
+        statusLabel.setText("Pembeli aktif diatur ke " + pembeliAktif.getnamaPembeli() + ".");
+        appendOutput(tokoSaya.namaToko + " melayani " + pembeliAktif.getnamaPembeli());
+    }
+
+    private void jualBarangDariForm(Label statusLabel) {
+        String namaCari = namaField.getText().trim();
+        String jumlahText = stokField.getText().trim();
+
+        if (namaCari.isEmpty() || jumlahText.isEmpty()) {
+            tampilkanPeringatan("Validasi Penjualan", "Isi Nama Barang dan Stok / Jumlah untuk melakukan penjualan.");
+            statusLabel.setText("Gagal: nama barang atau jumlah beli kosong.");
+            return;
+        }
+
+        try {
+            int jumlah = Integer.parseInt(jumlahText);
+            Barang target = cariBarang(namaCari);
+            if (target == null) {
+                tampilkanPeringatan("Barang Tidak Ditemukan", "Barang '" + namaCari + "' tidak ada di daftar toko.");
+                statusLabel.setText("Gagal: barang tidak ditemukan.");
+                return;
             }
-        });
 
-        btnDaftar.setOnAction(e -> {
-            StringBuilder sb = new StringBuilder();
-            sb.append("=== DAFTAR BARANG DI ").append(tokoSaya.namaToko.toUpperCase()).append(" ===\n");
-            for (Barang b : getDaftarBarangToko()) {
-                String kategori = (b instanceof BarangKadaluarsa bk)
-                        ? "Kadaluarsa (" + bk.getTanggalKadaluarsa() + ")"
-                        : "Non-Kadaluarsa";
-                sb.append("- ").append(b.getnamaBarang())
-                  .append(" | Stok: ").append(b.getstok())
-                  .append(" | Harga: Rp").append(b.getharga())
-                  .append(" | ").append(kategori).append("\n");
-            }
-            appendOutput(sb.toString().trim());
-        });
-
-        btnLayani.setOnAction(e -> {
             String namaPembeli = pembeliField.getText().trim();
             if (!namaPembeli.isEmpty()) {
                 pembeliAktif = new Pembeli(namaPembeli);
             }
-            appendOutput(tokoSaya.namaToko + " melayani " + pembeliAktif.getnamaPembeli());
-        });
 
-        btnJual.setOnAction(e -> {
-            String namaCari = namaField.getText().trim();
-            try {
-                int jumlah = Integer.parseInt(stokField.getText().trim());
-                Barang target = cariBarang(namaCari);
-                if (target == null) {
-                    appendOutput("Barang '" + namaCari + "' tidak ditemukan di toko.");
-                    return;
-                }
+            tokoSaya.layaniPembeli(pembeliAktif);
+            tokoSaya.jualBarang(target, jumlah);
+            perbaruiInformasi();
 
-                String namaPembeli = pembeliField.getText().trim();
-                if (!namaPembeli.isEmpty()) {
-                    pembeliAktif = new Pembeli(namaPembeli);
-                }
+            int subtotal = target.getharga() * jumlah;
+            statusLabel.setText("Penjualan " + jumlah + "x " + target.getnamaBarang() + " berhasil.");
+            appendOutput("Transaksi berhasil untuk " + pembeliAktif.getnamaPembeli()
+                    + ": " + jumlah + "x " + target.getnamaBarang()
+                    + " | Total: Rp" + subtotal
+                    + " | Sisa stok: " + target.getstok());
 
-                tokoSaya.layaniPembeli(pembeliAktif);
-                tokoSaya.jualBarang(target, jumlah);
-                int subtotal = target.getharga() * jumlah;
-                appendOutput("Transaksi berhasil untuk " + pembeliAktif.getnamaPembeli()
-                        + ": " + jumlah + "x " + target.getnamaBarang()
-                        + " | Total: Rp" + subtotal
-                        + " | Sisa stok: " + target.getstok());
-            } catch (NumberFormatException ex) {
-                appendOutput("Input jumlah tidak valid: Masukkan angka bulat pada kolom Stok / Jumlah.");
-            } catch (StokTidakValidException ex) {
-                appendOutput("Gagal menjual barang: " + ex.getMessage());
-            } finally {
-                appendOutput("Proses penjualan selesai.");
-            }
-        });
+            Alert sukses = new Alert(Alert.AlertType.INFORMATION);
+            sukses.setTitle("Transaksi Berhasil");
+            sukses.setHeaderText(null);
+            sukses.setContentText("Berhasil menjual " + jumlah + " " + target.getnamaBarang() + ".");
+            sukses.showAndWait();
+        } catch (NumberFormatException ex) {
+            tampilkanPeringatan("Input Jumlah Tidak Valid", "Jumlah pembelian harus berupa bilangan bulat.");
+            statusLabel.setText("Gagal: jumlah beli bukan angka bulat.");
+            appendOutput("Input jumlah tidak valid: Masukkan angka bulat pada kolom Stok / Jumlah.");
+        } catch (StokTidakValidException ex) {
+            tampilkanPeringatan("Stok Tidak Valid", ex.getMessage());
+            statusLabel.setText("Gagal: " + ex.getMessage());
+            appendOutput("Gagal menjual barang: " + ex.getMessage());
+        } finally {
+            appendOutput("Proses penjualan selesai.");
+        }
+    }
 
-        // 6. Menyusun Layout utama (VBox di dalam BorderPane)
-        VBox centerBox = new VBox(12, formGrid, actionRow1, new Label("Log & Hasil Operasi:"), outputArea);
-        centerBox.setPadding(new Insets(0, 12, 12, 12));
-
-        BorderPane root = new BorderPane();
-        root.setTop(headerBox);
-        root.setCenter(centerBox);
-
-        // 7. Membuat Scene dan menampilkan Stage
-        Scene scene = new Scene(root, 760, 620);
-        primaryStage.setTitle("Manajemen Toko Sembako Chesak");
-        primaryStage.setScene(scene);
-        primaryStage.show();
+    private void tampilkanDaftarBarangGui() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("=== DAFTAR BARANG DI ").append(tokoSaya.namaToko.toUpperCase()).append(" ===\n");
+        for (Barang b : tokoSaya.getDaftarBarang()) {
+            String kategori = (b instanceof BarangKadaluarsa bk)
+                    ? "Kadaluarsa (" + bk.getTanggalKadaluarsa() + ")"
+                    : "Non-Kadaluarsa";
+            sb.append("- ").append(b.getnamaBarang())
+                    .append(" | Stok: ").append(b.getstok())
+                    .append(" | Harga: Rp").append(b.getharga())
+                    .append(" | ").append(kategori).append("\n");
+        }
+        appendOutput(sb.toString().trim());
     }
 
     private void tampilkanRingkasanAwal() {
@@ -212,7 +330,7 @@ public class Sembako extends Application {
     }
 
     private Barang cariBarang(String nama) {
-        for (Barang b : getDaftarBarangToko()) {
+        for (Barang b : tokoSaya.getDaftarBarang()) {
             if (b.getnamaBarang().equalsIgnoreCase(nama)) {
                 return b;
             }
@@ -220,18 +338,12 @@ public class Sembako extends Application {
         return null;
     }
 
-    private java.util.List<Barang> getDaftarBarangToko() {
-        // Memanfaatkan struktur data barang yang sudah dikelola Toko
-        java.util.List<Barang> hasil = new java.util.ArrayList<>();
-        try {
-            var field = Toko.class.getDeclaredField("daftarBarang");
-            field.setAccessible(true);
-            @SuppressWarnings("unchecked")
-            java.util.List<Barang> list = (java.util.List<Barang>) field.get(tokoSaya);
-            hasil.addAll(list);
-        } catch (ReflectiveOperationException ignored) {
-        }
-        return hasil;
+    private void tampilkanPeringatan(String judul, String pesan) {
+        Alert peringatan = new Alert(Alert.AlertType.WARNING);
+        peringatan.setTitle(judul);
+        peringatan.setHeaderText("Input tidak valid");
+        peringatan.setContentText(pesan);
+        peringatan.showAndWait();
     }
 
     private void appendOutput(String pesan) {
