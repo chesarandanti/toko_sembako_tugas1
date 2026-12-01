@@ -1,5 +1,5 @@
 
-package com.mycompany.sembako;
+package com.mycompany.sembako.model;
 
 public abstract class Barang {
     private String namaBarang;

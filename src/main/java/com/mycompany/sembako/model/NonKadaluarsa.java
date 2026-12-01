@@ -3,7 +3,9 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 
-package com.mycompany.sembako;
+package com.mycompany.sembako.model;
+
+import com.mycompany.sembako.model.Barang;
 
 
 public class NonKadaluarsa extends Barang {
